@@ -158,11 +158,11 @@ State state_create(String midi_file) {
 }
 
 StateInfo state_info(State state) {
-	// Προς υλοποίηση
-	return NULL;
+	return &(state->info);
 }
 
 int state_playing_channel(State state) {
+	
 	// Το state->recording_index ξεκινάει από το 0 και δείχνει πάντα είτε στο
 	// clip που ηχογραφείται τώρα, είτε (αν δεν υπάρχει ενεργή ηχογράφηση) στο
 	// αμέσως επόμενο clip. Αφού ολοκληρωθούν όλες οι ηχογραφήσεις το
@@ -171,8 +171,8 @@ int state_playing_channel(State state) {
 	// Το κανάλι στο οποίο παίζει "live" ο χρήστης είναι το κανάλι του clip στο
 	// οποίο δείχνει το recording_index.
 
-	// Προς υλοποίηση
-	return 0;
+	Clip clip = vector_get_at(state->clips, state->recording_index);
+	return clip->channel;
 }
 
 double state_measure_duration(State state) {
@@ -181,13 +181,29 @@ double state_measure_duration(State state) {
 }
 
 double state_total_duration(State state) {
-	// Προς υλοποίηση
-	return 0.0;
+	MidiFile midi = state->midi_file;
+	return midi->duration;
 }
 
 List state_displayed_notes(State state, double time_window) {
-	// Προς υλοποίηση
-	return NULL;
+	double max_time = state->info.time + time_window;
+
+	List list = list_create(free); // Η λίστα την οποία θα επιστρέψουμε
+	ListNode currentNode = LIST_BOF;
+
+	// Προσπέλαση των MIDI_EVENT και αποθήκευσή όσων είναι μεταξύ του χρονικού ορίου
+	// στην λίστα μας, μέχρις ότου να ξεπεραστεί το χρονικό όριο max_time.
+	for (ListNode node = list_first(state->midi_events);
+		((MidiEvent)list_node_value(state->midi_events, node))->time <= max_time;
+		node = list_next(state->midi_events, node)){
+		
+		MidiEvent event = list_node_value(state->midi_events, node);
+
+		if (event->time < state->info.time) continue;
+		list_insert_next(list, currentNode, event);
+		currentNode = list_next(list, currentNode);
+	}
+	return list;
 }
 
 List state_playback_events(State state, double since) {
