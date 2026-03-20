@@ -189,20 +189,21 @@ List state_displayed_notes(State state, double time_window) {
 	double max_time = state->info.time + time_window;
 
 	List list = list_create(free); // Η λίστα την οποία θα επιστρέψουμε
-	ListNode currentNode = LIST_BOF;
 
-	// Προσπέλαση των MIDI_EVENT και αποθήκευσή όσων είναι μεταξύ του χρονικού ορίου
+	// Προσπέλαση των events sto midi_file και αποθήκευσή όσων είναι MIDI_NOTES μεταξύ του χρονικού ορίου
 	// στην λίστα μας, μέχρις ότου να ξεπεραστεί το χρονικό όριο max_time.
-	for (ListNode node = list_first(state->midi_events);
-		((MidiEvent)list_node_value(state->midi_events, node))->time <= max_time;
-		node = list_next(state->midi_events, node)){
-		
-		MidiEvent event = list_node_value(state->midi_events, node);
+	
+	List EventsList = state->midi_file->events;
+	for (ListNode node = list_first(EventsList);
+		node != LIST_EOF && ((MidiEvent)list_node_value(EventsList, node))->time <= max_time;
+		node = list_next(EventsList, node)){
 
-		if (event->time < state->info.time) continue;
-		list_insert_next(list, currentNode, event);
-		currentNode = list_next(list, currentNode);
+		MidiEvent event = list_node_value(EventsList, node);
+
+		if (event->time < state->info.time || event->type != MIDI_NOTE) continue;
+		list_insert_next(list, list_last(list), event);
 	}
+
 	return list;
 }
 
