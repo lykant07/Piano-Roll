@@ -188,7 +188,8 @@ double state_total_duration(State state) {
 List state_displayed_notes(State state, double time_window) {
 	double max_time = state->info.time + time_window;
 
-	List list = list_create(free); // Η λίστα την οποία θα επιστρέψουμε
+	List list = list_create(NULL); // Η λίστα την οποία θα επιστρέψουμε (δεν περναμε συναρτηση destroy
+	//επειδή τα στοιχεία της λίστας θα αποδεσμευτούν από την k08midi_file_destroy αργότερα
 
 	// Προσπέλαση των events sto midi_file και αποθήκευσή όσων είναι MIDI_NOTES μεταξύ του χρονικού ορίου
 	// στην λίστα μας, μέχρις ότου να ξεπεραστεί το χρονικό όριο max_time.
@@ -208,8 +209,27 @@ List state_displayed_notes(State state, double time_window) {
 }
 
 List state_playback_events(State state, double since) {
-	// Προς υλοποίηση
-	return NULL;
+	double min_time = state->info.time - since;
+	if (min_time < 0) min_time = 0;
+
+	List list = list_create(NULL); // Η λίστα την οποία θα επιστρέψουμε (δεν περναμε συναρτηση destroy
+	//επειδή τα στοιχεία της λίστας θα αποδεσμευτούν από την k08midi_file_destroy αργότερα
+
+	// Προσπέλαση των events sto midi_file και αποθήκευσή όσων είναι MIDI_NOTES,
+	//MIDI_CONTROL_CHANGE ή MIDI_PROGRAM_CHANGE μεταξύ του χρονικού ορίου
+	// στην λίστα μας, μέχρις ότου να ξεπεραστεί ο τρέχων χρόνος του state.
+
+	List EventsList = state->midi_file->events;
+	for (ListNode node = list_first(EventsList);
+		node != LIST_EOF && ((MidiEvent)list_node_value(EventsList, node))->time <= state->info.time;
+		node = list_next(EventsList, node)){
+
+		MidiEvent event = list_node_value(EventsList, node);
+		if (event->time < min_time || event->type == MIDI_MARKER || event->type == MIDI_LYRIC) continue;
+		list_insert_next(list, list_last(list), event);
+	}
+
+	return list;
 }
 
 void state_update(State state, KeyState ks, double elapsed_time) {
@@ -217,5 +237,15 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 }
 
 void state_destroy(State state) {
-	// Προς υλοποίηση
+	//Απελευθέρωση του state->midi_events
+	if (state->midi_events) list_destroy(state->midi_events);
+
+	//Απελευθέρωση του state->midi_file
+	if (state->midi_file) k08midi_file_destroy(state->midi_file);
+
+	//Απελευθέρωση του state->clips
+	if (state->clips) vector_destroy(state->clips);
+	
+	//Απελευθέρωση του state
+	if (state) free(state);
 }
