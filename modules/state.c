@@ -233,7 +233,67 @@ List state_playback_events(State state, double since) {
 }
 
 void state_update(State state, KeyState ks, double elapsed_time) {
-	// Προς υλοποίηση
+	if ((state->info.paused || state->info.game_over) && ks->space){
+		state->info.paused = false; state->info.game_over = false;
+	} else if (!state->info.paused && ks->space){
+		state->info.paused = true;
+	}
+
+
+	if ((state->info.paused && !ks->n) || state->info.game_over){
+		return; //Δεν αλλάζει κάτι στο game state
+	}
+
+	state->info.time += elapsed_time;
+	Clip RecordingClip = vector_get_at(state->clips, state->recording_index);
+	if (state->info.time > RecordingClip->duration + RecordingClip->start){ //Το clip τελείωσε
+		for (int i = 0; i < 128; i++){
+			if (ks->active_keys[i] > 0){ //Σίγαση των νοτών που παίζουν ακόμη
+				MidiEvent NoteOff = malloc(sizeof(*NoteOff));
+				NoteOff->type = MIDI_NOTE;
+				NoteOff->key = i;
+				NoteOff->velocity = 0;
+				NoteOff->channel = RecordingClip->channel;
+				NoteOff->time = RecordingClip->duration; // Στο τέλος του clip
+				list_insert_next(RecordingClip->recorded, list_last(RecordingClip->recorded), NoteOff);
+			}
+		}
+
+		//Αντιγραφή του clip στα σημεία του τραγουδιού που καθορίζει το RecordingClip->plays
+		for (ListNode PlaysNode = list_first(RecordingClip->plays); PlaysNode != LIST_EOF; PlaysNode = list_next(RecordingClip->plays, PlaysNode)){
+			ClipPlay cp = list_node_value(RecordingClip->plays, PlaysNode);
+			int replays = 0;
+
+			//Ελέγχουμε εάν χωράει άλλη μια επανάληψη του clip στο ClipPlay
+			while ((replays + 1) * RecordingClip->duration < cp->duration + 0.001){ // Επειδή δουλεύουμε με double βάζουμε μια μικρή ανοχή
+				for (ListNode NotesNode = list_first(RecordingClip->recorded); NotesNode != LIST_EOF; NotesNode = list_next(RecordingClip->recorded, NotesNode)){
+					MidiEvent SavedNote = list_node_value(RecordingClip->recorded, NotesNode); //Αντιγραφή των νοτών του RecordingClip στο state->midi_events
+					MidiEvent NewNote = malloc(sizeof(*NewNote));
+					NewNote->type = MIDI_NOTE;
+					NewNote->key = SavedNote->key;
+					NewNote->velocity = SavedNote->velocity;
+					NewNote->channel = SavedNote->channel;
+					NewNote->time = cp->start + replays * RecordingClip->duration + SavedNote->time; //Ο πραγματικός χρόνος σε σχέση με την αρχή του τραγουδιού
+					list_insert_next(state->midi_events, list_last(state->midi_events), NewNote);
+				}
+				replays++;
+			}
+		}
+
+		if (vector_size(state->clips) != state->recording_index + 1) state->recording_index++;
+	} else{
+		for (int i = 0; i < 128; i++){
+			if (ks->changed_keys[i] >= 0){ //Το key άλλαξε, αποθήκευσέ το
+				MidiEvent NewNote = malloc(sizeof(*NewNote));
+				NewNote->type = MIDI_NOTE;
+				NewNote->key = i;
+				NewNote->velocity = ks->active_keys[i];
+				NewNote->channel = RecordingClip->channel;
+				NewNote->time = state->info.time - RecordingClip->start;
+				list_insert_next(RecordingClip->recorded, list_last(RecordingClip->recorded), NewNote);
+			}
+		}
+	}
 }
 
 void state_destroy(State state) {
