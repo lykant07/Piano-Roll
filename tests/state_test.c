@@ -115,6 +115,7 @@ void test_state_playback_events(){
 	}
 }
 
+
 void test_state_update() {
 	State state = state_create("test.mid");
 	TEST_ASSERT(state != NULL);
@@ -123,8 +124,23 @@ void test_state_update() {
 	struct key_state ks = empty_key_state();
 	ks.space = true;
 
-	state_update(state, &ks, 0.0);
-	// TEST_ASSERT(!state_info(state)->paused);
+	state_info(state)->time = 3.870; //Πρώτη νότα πρώτου clip
+	ks.active_keys[36] = 100;
+	ks.changed_keys[36] = 1;
+	state_update(state, &ks, 0);
+	TEST_ASSERT(!state_info(state)->paused);
+	ks.space = false;
+
+	state_info(state)->time = 3.987; //Τέλος πρώτης νότας πρώτου clip
+	ks.active_keys[36] = 0;
+	state_update(state, &ks, 0);
+	
+
+	ks.changed_keys[36] = -1;
+	state_info(state)->time = 7.7505; //Τέλος του 1ου clip
+	state_update(state, &ks, 0);
+	TEST_ASSERT(fabs(state_info(state)->accuracy - 0.125) < 0.001);
+	TEST_ASSERT(fabs(state_info(state)->score - 1) < 0.001);
 
 	state_destroy(state);
 }
