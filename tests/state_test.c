@@ -83,26 +83,32 @@ void test_state_displayed_notes(){
 void test_state_playback_events(){
 	State state = state_create("test.mid");
 	StateInfo info = state_info(state);
-	
-	List ListEvents1 = state_playback_events(state, 10);
-	TEST_ASSERT(list_size(ListEvents1) == 0);
-	list_destroy(ListEvents1);
+	struct key_state ks = empty_key_state();
 
-	info->time = 8;
-	List ListEvents2_1 = state_playback_events(state, 1); // 7 μεχρι 8 secs
+	info->paused = false;
+
+	//Παίζουμε μια νότα το χρονικό διάστημα 7-7.5s
+	info->time = 7;
+	ks.active_keys[36] = 100;
+	ks.changed_keys[36] = 1;
+	state_update(state, &ks, 0);
+	
+	info->time = 7.5;
+	ks.active_keys[36] = 0;
+	state_update(state, &ks, 0);
+	ks.changed_keys[36] = -1;
+	
+	info->time = 7.7505; //Πρώτο Clip end
+	state_update(state, &ks, 0);
+
+	//Το 1ο κλιπ ξεκινα την στιγμη 3.87s και επαναλαμβάνεται στα 7.741s, άρα περιμένουμε
+	//η νότα που παίξαμε να έχει αποθηκευτεί στην χρονική στιγμή 7.741 + (7 - 3.87) = 10.871s.
+	info->time = 11;
+	List ListEvents2_1 = state_playback_events(state, 1); // 10 μεχρι 11 secs
 	List ListEvents2_2 = list_create(free);
 
-	MidiEvent Note1 = malloc(sizeof(*Note1)); Note1->type = MIDI_NOTE; Note1->time = 7.096; list_insert_next(ListEvents2_2, list_last(ListEvents2_2), Note1);
-	MidiEvent Note2 = malloc(sizeof(*Note2)); Note2->type = MIDI_NOTE; Note2->time = 7.213; list_insert_next(ListEvents2_2, list_last(ListEvents2_2), Note2);
-	MidiEvent Program1 = malloc(sizeof(*Program1)); Program1->type = MIDI_PROGRAM_CHANGE; Program1->time = 7.741; list_insert_next(ListEvents2_2, list_last(ListEvents2_2), Program1);
-	MidiEvent Control1 = malloc(sizeof(*Control1)); Control1->type = MIDI_CONTROL_CHANGE; Control1->time = 7.741; list_insert_next(ListEvents2_2, list_last(ListEvents2_2), Control1);
-	MidiEvent Control2 = malloc(sizeof(*Control2)); Control2->type = MIDI_CONTROL_CHANGE; Control2->time = 7.741; list_insert_next(ListEvents2_2, list_last(ListEvents2_2), Control2);
-	MidiEvent Control3 = malloc(sizeof(*Control3)); Control3->type = MIDI_CONTROL_CHANGE; Control3->time = 7.741; list_insert_next(ListEvents2_2, list_last(ListEvents2_2), Control3);
-	MidiEvent Control4 = malloc(sizeof(*Control4)); Control4->type = MIDI_CONTROL_CHANGE; Control4->time = 7.741; list_insert_next(ListEvents2_2, list_last(ListEvents2_2), Control4);
-	MidiEvent Control5 = malloc(sizeof(*Control5)); Control5->type = MIDI_CONTROL_CHANGE; Control5->time = 7.741; list_insert_next(ListEvents2_2, list_last(ListEvents2_2), Control5);
-	MidiEvent Control6 = malloc(sizeof(*Control6)); Control6->type = MIDI_CONTROL_CHANGE; Control6->time = 7.741; list_insert_next(ListEvents2_2, list_last(ListEvents2_2), Control6);
-	MidiEvent Note3 = malloc(sizeof(*Note3)); Note3->type = MIDI_NOTE; Note3->time = 7.741; list_insert_next(ListEvents2_2, list_last(ListEvents2_2), Note3);
-	MidiEvent Note4 = malloc(sizeof(*Note4)); Note4->type = MIDI_NOTE; Note4->time = 7.858; list_insert_next(ListEvents2_2, list_last(ListEvents2_2), Note4);
+	MidiEvent Note1 = malloc(sizeof(*Note1)); Note1->type = MIDI_NOTE; Note1->time = 10.871; Note1->key = 36; Note1->velocity = 100; list_insert_next(ListEvents2_2, list_last(ListEvents2_2), Note1);
+	MidiEvent Note1_off = malloc(sizeof(*Note1_off)); Note1_off->type = MIDI_NOTE; Note1_off->time = 11.371; Note1_off->key = 36; Note1_off->velocity = 0; list_insert_next(ListEvents2_2, list_last(ListEvents2_2), Note1_off);
 
 	for (ListNode node1 = list_first(ListEvents2_1), node2 = list_first(ListEvents2_2);
 		 node1 != LIST_EOF && node2 != LIST_EOF;
@@ -112,7 +118,20 @@ void test_state_playback_events(){
 		MidiEvent event2 = list_node_value(ListEvents2_2, node2);
 		
 		TEST_ASSERT(event1->type == event2->type && double_equal(event1->time, event2->time));
+
+		if (event1->type == MIDI_NOTE){
+			TEST_ASSERT((event1->key == event2->key) && (event1->velocity == event2->velocity));
+		} else if (event1->type == MIDI_PROGRAM_CHANGE){
+			TEST_ASSERT(event1->channel == event2->channel && event1->program == event2->program);
+		} else{
+			TEST_ASSERT(event1->channel == event2->channel && event1->control == event2->control && event1->control_value == event2->control_value);
+		}
 	}
+	
+	list_destroy(ListEvents2_1);
+	list_destroy(ListEvents2_2);
+	state_destroy(state);
+
 }
 
 

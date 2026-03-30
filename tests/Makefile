@@ -11,7 +11,7 @@ CFLAGS = -Wall -Werror -g -I$(INCLUDE)
 LDFLAGS = -lm
 
 # Αρχεία .o
-OBJS = state_test.o $(MODULES)/state.o $(LIB)/k08.a $(LIB)/k08midi.a $(LIB)/libraylib.a
+OBJS = state_test.o $(MODULES)/state_alt.o $(LIB)/k08.a $(LIB)/k08midi.a $(LIB)/libraylib.a
 
 # Το εκτελέσιμο πρόγραμμα
 EXEC = state_test

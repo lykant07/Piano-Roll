@@ -34,6 +34,7 @@ typedef struct clip {
 	double start;		// χρονικό σημείο έναρξης
 	double duration;	// διάρκεια
 	List recorded;  	// Ηχογραφημένα MIDI_NOTE events
+	List song;
 	List plays;     	// Λίστα με τα σημεία αναπαραγωγής του clip (τύπος ClipPlay)
 }* Clip;
 
@@ -63,6 +64,16 @@ static Clip create_clip(State state, String name, int channel, double start, dou
 	clip->start = start;
 	clip->duration = duration;
 	clip->recorded = list_create(free);
+	clip->song = list_create(free);
+	for (ListNode node = list_first(state->midi_file->events); node != LIST_EOF; node = list_next(state->midi_file->events, node)){
+		MidiEvent event = list_node_value(state->midi_file->events, node);
+		if (event->time > start + duration) break;
+		if (event->time < start || event->type != MIDI_NOTE) continue;
+
+		MidiEvent copy = malloc(sizeof(*copy));
+		*copy = *event;
+		list_insert_next(clip->song, list_last(clip->song), copy);
+	}
 	clip->plays = list_create(free);
 	return clip;
 }
@@ -72,6 +83,7 @@ static void destroy_clip(Pointer value) {
 	Clip clip = value;
 	free(clip->name);
 	list_destroy(clip->recorded);
+	list_destroy(clip->song);
 	list_destroy(clip->plays);
 	free(clip);
 }
@@ -214,18 +226,19 @@ List state_playback_events(State state, double since) {
 	if (min_time < 0) min_time = 0;
 
 	List list = list_create(NULL); // Η λίστα την οποία θα επιστρέψουμε (δεν περναμε συναρτηση destroy
-	//επειδή τα στοιχεία της λίστας θα αποδεσμευτούν από την k08midi_file_destroy αργότερα
+	//επειδή τα στοιχεία της λίστας θα αποδεσμευτούν από την state_destroy αργότερα
 
-	// Προσπέλαση των events sto midi_file και αποθήκευσή όσων είναι MIDI_NOTES,
+	// Προσπέλαση των events sto state->midi_events και αποθήκευσή όσων είναι MIDI_NOTES,
 	//MIDI_CONTROL_CHANGE ή MIDI_PROGRAM_CHANGE μεταξύ του χρονικού ορίου
 	// στην λίστα μας, μέχρις ότου να ξεπεραστεί ο τρέχων χρόνος του state.
 
-	List EventsList = state->midi_file->events;
+	List EventsList = state->midi_events;
 	for (ListNode node = list_first(EventsList);
-		node != LIST_EOF && ((MidiEvent)list_node_value(EventsList, node))->time <= state->info.time;
+		node != LIST_EOF;
 		node = list_next(EventsList, node)){
 		
 		MidiEvent event = list_node_value(EventsList, node);
+		if (event->time > state->info.time) break;
 		if (event->time < min_time || event->type == MIDI_MARKER || event->type == MIDI_LYRIC) continue;
 		list_insert_next(list, list_last(list), event);
 	}
@@ -235,10 +248,10 @@ List state_playback_events(State state, double since) {
 
 void state_update(State state, KeyState ks, double elapsed_time) {
 	if ((state->info.paused || state->info.game_over) && ks->space){
-		printf("GAME UNPAUSED\n");
+		//printf("GAME UNPAUSED\n");
 		state->info.paused = false; state->info.game_over = false;
 	} else if (!state->info.paused && ks->space){
-		printf("GAME PAUSED\n");
+		//printf("GAME PAUSED\n");
 		state->info.paused = true;
 	}
 
@@ -297,14 +310,17 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 		double clip_accuracy = 0;
 		double clip_score = 0;
 		List SongEvents = state->midi_file->events;
-		List SongClip = list_create(NULL); //Το original song clip
+		List SongClip = list_create(free); //Το original song clip
 		int song_note_on_count = 0;
 		for (ListNode n = list_first(SongEvents); n != LIST_EOF; n = list_next(SongEvents, n)){
 			MidiEvent event = list_node_value(SongEvents, n);
 			if (event->time < RecordingClip->start || event->type != MIDI_NOTE) continue;
 			if (event->time > RecordingClip->start + RecordingClip->duration) break;
 
-			list_insert_next(SongClip, list_last(SongClip), event);
+			MidiEvent copy = malloc(sizeof(*copy));
+			*copy = *event;
+
+			list_insert_next(SongClip, list_last(SongClip), copy);
 			if (event->velocity != 0){
 				song_note_on_count++;
 			}
@@ -373,18 +389,10 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 				clip_accuracy += note_accuracy;
 				
 				//Διαγραφή του songNote και songNoteOff
-				for (ListNode n = list_first(SongClip); n != LIST_EOF; n = list_next(SongClip, n)){
-					ListNode nextNode = list_next(SongClip, n);
-					if (nextNode != LIST_EOF){
-						MidiEvent event = list_node_value(SongClip, nextNode);
-						if (fabs(event->time - songNote->time) < 0.001 && event->key == songNote->key && event->velocity == songNote->velocity){
-							list_remove_next(SongClip, n);
-						} else if (fabs(event->time - songNoteOff->time) < 0.001 && event->key == songNoteOff->key && event->velocity == songNoteOff->velocity){
-							list_remove_next(SongClip, n);
-							break;
-						}
-					}
-				}
+				//Θέτουμε το time ίσο με -1 ώστε να μην κάνει match με καμία άλλη recorded νότα.
+
+				songNote->time = -1;
+				songNoteOff->time = -1;
 
 			}
 			//printf("Note Accuracy: %.2f%%\n", note_accuracy * 100);
