@@ -103,8 +103,9 @@ void test_state_playback_events(){
 
 	//Το 1ο κλιπ ξεκινα την στιγμη 3.87s και επαναλαμβάνεται στα 7.741s, άρα περιμένουμε
 	//η νότα που παίξαμε να έχει αποθηκευτεί στην χρονική στιγμή 7.741 + (7 - 3.87) = 10.871s.
-	info->time = 11;
-	List ListEvents2_1 = state_playback_events(state, 1); // 10 μεχρι 11 secs
+	info->time = 12;
+	state_update(state, &ks, 0);
+	List ListEvents2_1 = state_playback_events(state, 2); // 10 μεχρι 12 secs
 	List ListEvents2_2 = list_create(free);
 
 	MidiEvent Note1 = malloc(sizeof(*Note1)); Note1->type = MIDI_NOTE; Note1->time = 10.871; Note1->key = 36; Note1->velocity = 100; list_insert_next(ListEvents2_2, list_last(ListEvents2_2), Note1);
@@ -113,9 +114,11 @@ void test_state_playback_events(){
 	for (ListNode node1 = list_first(ListEvents2_1), node2 = list_first(ListEvents2_2);
 		 node1 != LIST_EOF && node2 != LIST_EOF;
 		 node1 = list_next(ListEvents2_1, node1), node2 = list_next(ListEvents2_2, node2)){
-
+			 
 		MidiEvent event1 = list_node_value(ListEvents2_1, node1);
 		MidiEvent event2 = list_node_value(ListEvents2_2, node2);
+		//printf("\n%d %f %d %d %d\n", event1->type, event1->time, event1->channel, event1->key, event1->velocity);
+		//printf("%d %f %d %d %d\n", event2->type, event2->time, event2->channel, event2->key, event2->velocity);
 		
 		TEST_ASSERT(event1->type == event2->type && double_equal(event1->time, event2->time));
 

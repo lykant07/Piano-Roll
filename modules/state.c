@@ -48,6 +48,23 @@ typedef struct clip_play {
 
 // Bοηθητικές συναρτήσεις /////////////////////////////////////////////////////////////////////////////////
 //
+
+//Τοποθετεί στην list (ταξινομημένη ως προς τον χρόνο) ένα event.
+void add_event_to_list(MidiEvent event, List list){
+	for (ListNode node = list_first(list); node != LIST_EOF; node = list_next(list, node)){
+		ListNode next_node = list_next(list, node);
+		if (next_node == LIST_EOF){
+			list_insert_next(list, node, event);
+			break;
+		}
+		MidiEvent nextEvent = list_node_value(list, next_node);
+		if (nextEvent->time > event->time){
+			list_insert_next(list, node, event);
+			break;
+		}
+	}
+}
+
 // Δημιουργεί και επιστρέφει ένα σημείο αναπαραγωγής clip
 static ClipPlay create_clip_play(double start, double duration) {
 	ClipPlay play = malloc(sizeof(*play));
@@ -236,9 +253,10 @@ List state_playback_events(State state, double since) {
 	for (ListNode node = list_first(EventsList);
 		node != LIST_EOF;
 		node = list_next(EventsList, node)){
-		
+			
 		MidiEvent event = list_node_value(EventsList, node);
 		if (event->time > state->info.time) break;
+		printf("type=%d t=%f ch=%d key=%d velocity=%d\n", event->type, event->time, event->channel, event->key, event->velocity);
 		if (event->time < min_time || event->type == MIDI_MARKER || event->type == MIDI_LYRIC) continue;
 		list_insert_next(list, list_last(list), event);
 	}
@@ -295,7 +313,7 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 					NewNote->velocity = SavedNote->velocity;
 					NewNote->channel = SavedNote->channel;
 					NewNote->time = cp->start + replays * RecordingClip->duration + SavedNote->time; //Ο πραγματικός χρόνος σε σχέση με την αρχή του τραγουδιού
-					list_insert_next(state->midi_events, list_last(state->midi_events), NewNote);
+					add_event_to_list(NewNote, state->midi_events);
 				}
 				replays++;
 			}
@@ -426,7 +444,7 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 				NewNote->velocity = ks->active_keys[i];
 				NewNote->channel = RecordingClip->channel;
 				NewNote->time = state->info.time - RecordingClip->start;
-				//printf("Saved [MIDI NOTE] t=%.3f ch=%d key=%d velocity=%d to recorded.\n", state->info.time, NewNote->channel, NewNote->key, NewNote->velocity);
+				printf("Saved [MIDI NOTE] t=%.3f ch=%d key=%d velocity=%d to recorded.\n", state->info.time, NewNote->channel, NewNote->key, NewNote->velocity);
 				list_insert_next(RecordingClip->recorded, list_last(RecordingClip->recorded), NewNote);
 			}
 		}

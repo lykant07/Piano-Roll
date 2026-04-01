@@ -22,7 +22,8 @@ struct state {
 	Set midi_events; // MIDI events προς αναπαραγωγή
 	Vector clips;            // Clip προς ηχογράφηση
 	uint recording_index;    // index του τρέχοντος (ή επόμενου) clip
-	ListNode next_node;		 // Δείχνει στο ακριβώς επόμενο node που δεν έχει παιχτεί ακόμα
+	ListNode next_node;		 // Δείχνει στο ακριβώς επόμενο node του state->midi_file.events που δεν έχει παιχτεί ακόμα
+	SetNode newest_recorded;  // Δείχνει στο ακριβώς επόμενο node του state->midi_events που δεν έχει παιχτεί ακόμα
 };
 
 // Τμήμα του τραγουδιού στο οποίο υπάρχει marker "rec" και ο χρήστης πρέπει να
@@ -191,10 +192,11 @@ State state_create(String midi_file) {
 	state->recording_index = 0;
 	
 	state->next_node = list_first(state->midi_file->events);
-
+	
 	set_destroy(state->midi_events);
 	state->midi_events = set_create(compare_midi_events, free);
 	append_song_control_events(state);
+	state->newest_recorded = set_first(state->midi_events);
 
 	return state;
 }
@@ -262,17 +264,20 @@ List state_playback_events(State state, double since) {
 	// Προσπέλαση των events στο state->midi_events και αποθήκευσή όσων είναι MIDI_NOTES,
 	//MIDI_CONTROL_CHANGE ή MIDI_PROGRAM_CHANGE μεταξύ του χρονικού ορίου
 	// στην λίστα μας, μέχρις ότου να ξεπεραστεί ο τρέχων χρόνος του state.
-
 	
+	//if (state->newest_recorded == SET_BOF) printf("NULL!!\n");
+	//MidiEvent lastRecorded = set_node_value(state->midi_events, state->newest_recorded);
+	//printf("newest_recorded type = %d t=%.3f ch=%d key=%d velocity=%d\n", lastRecorded->type, lastRecorded->time, lastRecorded->channel, lastRecorded->key, lastRecorded->velocity);
+
 	Set EventsSet = state->midi_events;
-	for (SetNode node = set_first(EventsSet);
+	for (SetNode node = state->newest_recorded;
 		node != SET_EOF;
-		node = set_next(EventsSet, node)){
-		
+		node = set_previous(EventsSet, node)){
+
 		MidiEvent event = set_node_value(EventsSet, node);
-		if (event->time > state->info.time) break;
-		if (event->time < min_time || event->type == MIDI_MARKER || event->type == MIDI_LYRIC) continue;
-		list_insert_next(list, list_last(list), event);
+		if (event->time < min_time) break;
+		if (event->type == MIDI_MARKER || event->type == MIDI_LYRIC) continue;
+		list_insert_next(list, LIST_BOF, event);
 	}
 
 	return list;
@@ -303,6 +308,16 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 			break;
 		}
 	}
+	
+	//Ενημέρωση του state->newest_recorded
+	for (SetNode node = set_next(state->midi_events, state->newest_recorded); node != SET_EOF; node = set_next(state->midi_events, node)){
+		MidiEvent event = set_node_value(state->midi_events, node);
+		if (event->time > state->info.time) break; //Χάος
+		if (event->type == MIDI_NOTE){
+			//printf("Updated state->newest_recorded\n");
+			state->newest_recorded = node;
+		}
+	}
 
 	//printf("t=%f\n", state->info.time);
 	Clip RecordingClip = vector_get_at(state->clips, state->recording_index); //Το ηχογραφημένο clip
@@ -317,6 +332,10 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 				NoteOff->velocity = 0;
 				NoteOff->channel = RecordingClip->channel;
 				NoteOff->time = RecordingClip->duration; // Στο τέλος του clip
+				MidiEvent SavedNote = malloc(sizeof(*SavedNote));
+				*SavedNote = *NoteOff;
+				SavedNote->time = state->info.time;
+				set_insert(state->midi_events, SavedNote); //ΕΕΕΕΕΕΕΕΕΕΕΕ (αποθηκευσε την αρχικη επαναληψη)
 				//printf("[MIDI NOTE] t=%.3f ch=%d key=%d velocity=%d\n", state->info.time, NoteOff->channel, NoteOff->key, NoteOff->velocity);
 				list_insert_next(RecordingClip->recorded, list_last(RecordingClip->recorded), NoteOff);
 			}
@@ -467,7 +486,7 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 				*SavedNote = *NewNote;
 				SavedNote->time = state->info.time;
 				//printf("Saved [MIDI NOTE] t=%.3f ch=%d key=%d velocity=%d to recorded.\n", state->info.time, NewNote->channel, NewNote->key, NewNote->velocity);
-				set_insert(state->midi_events, SavedNote); //ΕΕΕΕΕΕΕΕΕΕΕΕ (αποθηκευσε την αρχικη επαναληψη)
+				set_insert(state->midi_events, SavedNote);
 				list_insert_next(RecordingClip->recorded, list_last(RecordingClip->recorded), NewNote);
 			}
 		}
