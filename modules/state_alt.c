@@ -173,6 +173,23 @@ int compare_midi_events(Pointer ptr1, Pointer ptr2){
 	return 0;
 }
 
+void state_restart(State state){
+	state->info.paused = true;
+	state->info.game_over = false;
+	state->info.accuracy = 0.0;
+	state->info.score = 0.0;
+	state->info.time = 0.0;
+	state->info.level = 1;
+	set_destroy(state->midi_events);
+	state->midi_events = set_create(compare_midi_events, free);
+	vector_destroy(state->clips);
+	create_clips(state);
+	state->recording_index = 0;
+	state->next_node = list_first(state->midi_file->events);
+	append_song_control_events(state);
+	state->newest_recorded = set_first(state->midi_events);
+}
+
 State state_create(String midi_file) {
 	State state = malloc(sizeof(*state));
 	assert(state != NULL);
@@ -295,8 +312,8 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 		state->info.paused = true;
 	}
 
-
 	if ((state->info.paused && !ks->n) || state->info.game_over){
+		if (IsKeyPressed(KEY_BACKSPACE)) state_restart(state);
 		return; //Δεν αλλάζει κάτι στο game state
 	}
 

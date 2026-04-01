@@ -278,6 +278,7 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 
 
 	if ((state->info.paused && !ks->n) || state->info.game_over){
+		if (IsKeyPressed(KEY_BACKSPACE)) state_restart(state);
 		return; //Δεν αλλάζει κάτι στο game state
 	}
 

@@ -67,6 +67,8 @@ void interface_draw_frame(State state) {
 	if (state_info(state)->paused){
 		DrawRectangle(0,0, SCREEN_WIDTH, SCREEN_HEIGHT, PausedBackground);
 		DrawText("PAUSED", SCREEN_WIDTH/2 - MeasureText("PAUSED", 60)/2, 200, 60, WHITE);
+		DrawText("SPACE: Resume/Pause", SCREEN_WIDTH/2 - MeasureText("SPACE: Resume/Pause", 30)/2, 280, 30, WHITE);
+		DrawText("BACKSPACE: Restart", SCREEN_WIDTH/2 - MeasureText("BACKSPACE: Restart", 30)/2, 330, 30, WHITE);
 	}
 
 	EndDrawing();
