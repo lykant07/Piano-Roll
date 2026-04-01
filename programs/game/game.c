@@ -13,7 +13,6 @@ KeyState ks;
 
 //Zig Zag key pattern όπως στο demo
 int keys[23] = {KEY_A, KEY_W, KEY_S, KEY_E, KEY_D, KEY_R, KEY_F, KEY_T, KEY_G, KEY_Y, KEY_H, KEY_U, KEY_J, KEY_I, KEY_K, KEY_O, KEY_L, KEY_P, KEY_SEMICOLON, KEY_LEFT_BRACKET, KEY_APOSTROPHE, KEY_RIGHT_BRACKET, KEY_BACKSLASH};
-int midi_notes[23] = {60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82};
 int total_notes = 23;
 
 void update() {
@@ -22,8 +21,8 @@ void update() {
 
 	//Καταγραφή των πλήκτρων που πατήθηκαν (ή αφέθηκαν) σε αυτο το frame
 	for (int i = 0; i < total_notes; i++){
-		int note = midi_notes[i];
 		int key = keys[i];
+		int note = i; //Κρατάμε το key ως 0-22 (θα το προσαρμόσουμε εντός της state_update με βάση την μικρότερη τιμή του key στο τρέχων clip)
 
 		if (IsKeyPressed(key)) { //Μόλις πατήθηκε
             ks->changed_keys[note] = 1;

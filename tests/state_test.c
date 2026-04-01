@@ -89,14 +89,14 @@ void test_state_playback_events(){
 
 	//Παίζουμε μια νότα το χρονικό διάστημα 7-7.5s
 	info->time = 7;
-	ks.active_keys[36] = 100;
-	ks.changed_keys[36] = 1;
+	ks.active_keys[0] = 100; //+36 επειδή το min_key στο 1ο clip ειναι 36
+	ks.changed_keys[0] = 1;
 	state_update(state, &ks, 0);
 	
 	info->time = 7.5;
-	ks.active_keys[36] = 0;
+	ks.active_keys[0] = 0;
 	state_update(state, &ks, 0);
-	ks.changed_keys[36] = -1;
+	ks.changed_keys[0] = -1;
 	
 	info->time = 7.7505; //Πρώτο Clip end
 	state_update(state, &ks, 0);
@@ -147,18 +147,18 @@ void test_state_update() {
 	ks.space = true;
 
 	state_info(state)->time = 3.870; //Πρώτη νότα πρώτου clip
-	ks.active_keys[36] = 100;
-	ks.changed_keys[36] = 1;
+	ks.active_keys[0] = 100; //+36 επειδή το min_key στο 1ο clip ειναι 36
+	ks.changed_keys[0] = 1;
 	state_update(state, &ks, 0);
 	TEST_ASSERT(!state_info(state)->paused);
 	ks.space = false;
 
 	state_info(state)->time = 3.987; //Τέλος πρώτης νότας πρώτου clip
-	ks.active_keys[36] = 0;
+	ks.active_keys[0] = 0;
 	state_update(state, &ks, 0);
 	
 
-	ks.changed_keys[36] = -1;
+	ks.changed_keys[0] = -1;
 	state_info(state)->time = 7.7505; //Τέλος του 1ου clip
 	state_update(state, &ks, 0);
 	TEST_ASSERT(fabs(state_info(state)->accuracy - 0.125) < 0.001);

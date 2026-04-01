@@ -39,6 +39,7 @@ typedef struct clip {
 	List recorded;  	// Ηχογραφημένα MIDI_NOTE events
 	List song;
 	List plays;     	// Λίστα με τα σημεία αναπαραγωγής του clip (τύπος ClipPlay)
+	int min_key;		// Η πιο μικρή τιμή που παίρνει το πεδίο key των MIDI_NOTEs στο clip
 }* Clip;
 
 // Τμήμα αναπαραγωγής ενός clip, που προκύπτει από τα "play" markers.
@@ -68,6 +69,7 @@ static Clip create_clip(State state, String name, int channel, double start, dou
 	clip->duration = duration;
 	clip->recorded = list_create(free);
 	clip->song = list_create(free);
+	clip->min_key = 128;
 	for (ListNode node = list_first(state->midi_file->events); node != LIST_EOF; node = list_next(state->midi_file->events, node)){
 		MidiEvent event = list_node_value(state->midi_file->events, node);
 		if (event->time > start + duration) break;
@@ -76,6 +78,7 @@ static Clip create_clip(State state, String name, int channel, double start, dou
 		MidiEvent copy = malloc(sizeof(*copy));
 		*copy = *event;
 		list_insert_next(clip->song, list_last(clip->song), copy);
+		if (event->key < clip->min_key) clip->min_key = event->key;
 	}
 	clip->plays = list_create(free);
 	return clip;
@@ -478,14 +481,14 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 			if (ks->changed_keys[i] >= 0){ //Το key άλλαξε, αποθήκευσέ το
 				MidiEvent NewNote = malloc(sizeof(*NewNote));
 				NewNote->type = MIDI_NOTE;
-				NewNote->key = i;
+				NewNote->key = i + RecordingClip->min_key; //Επειδή το πληκτρολόγιο προσφέρει 23 keys, θεωρούμε πως το A ανταποκρόνεται στο μικρότερο key του τρέχων clip
 				NewNote->velocity = ks->active_keys[i];
 				NewNote->channel = RecordingClip->channel;
 				NewNote->time = state->info.time - RecordingClip->start;
 				MidiEvent SavedNote = malloc(sizeof(*SavedNote)); //Αυτό θα το αποθηκεύσουμε απευθείας στο state->midi_events για να το αναπαράγουμε άμεσα με την state_playback_events.
 				*SavedNote = *NewNote;
 				SavedNote->time = state->info.time;
-				//printf("Saved [MIDI NOTE] t=%.3f ch=%d key=%d velocity=%d to recorded.\n", state->info.time, NewNote->channel, NewNote->key, NewNote->velocity);
+				printf("Saved [MIDI NOTE] t=%.3f ch=%d key=%d velocity=%d to recorded.\n", state->info.time, NewNote->channel, NewNote->key, NewNote->velocity);
 				set_insert(state->midi_events, SavedNote);
 				list_insert_next(RecordingClip->recorded, list_last(RecordingClip->recorded), NewNote);
 			}
