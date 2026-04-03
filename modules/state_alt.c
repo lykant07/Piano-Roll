@@ -334,7 +334,7 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 	for (SetNode node = set_next(state->midi_events, state->newest_recorded); node != SET_EOF; node = set_next(state->midi_events, node)){
 		MidiEvent event = set_node_value(state->midi_events, node);
 		if (event->time > state->info.time) break; //Χάος
-		if (event->type == MIDI_NOTE){
+		if (event->type != MIDI_LYRIC && event->type != MIDI_MARKER){
 			//printf("Updated state->newest_recorded\n");
 			state->newest_recorded = node;
 		}
@@ -343,7 +343,7 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 	//printf("t=%f\n", state->info.time);
 	Clip RecordingClip = vector_get_at(state->clips, state->recording_index); //Το ηχογραφημένο clip
 	//printf("Clip start t=%f\n", RecordingClip->start);
-	if (state->info.time > RecordingClip->duration + RecordingClip->start){ //Το clip τελείωσε
+	if (state->info.time > RecordingClip->duration + RecordingClip->start + 0.1){ //Το clip τελείωσε
 		//printf("Clip end t=%f\n", state->info.time);
 		for (int i = 0; i < 128; i++){
 			if (ks->active_keys[i] > 0){ //Σίγαση των νοτών που παίζουν ακόμη
@@ -473,7 +473,11 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 				
 				
 			}
-			printf("Note Accuracy: %.2f%%\n", note_accuracy * 100);
+			if (song_note_on_count > played_note_on_count){
+				printf("Note Accuracy: %.2f%%\n", note_accuracy * 100 * song_note_on_count);
+			} else{
+				printf("Note Accuracy: %.2f%%\n", note_accuracy * 100 * played_note_on_count);
+			}
 		}
 		
 		//Εάν το κομμάτι παιχτεί τέλεια, το clip_accuracy είναι 1.
@@ -494,7 +498,7 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 		//printf("Total accuracy: %.2f%%\n", state->info.accuracy * 100);
 
 		if (vector_size(state->clips) != state->recording_index + 1) state->recording_index++;
-	} else if (state->info.time >= RecordingClip->start){ //Ηχογράφηση του clip
+	} else if (state->info.time >= RecordingClip->start - 0.1){ //Ηχογράφηση του clip
 		for (int i = 0; i < 128; i++){
 			if (ks->changed_keys[i] >= 0){ //Το key άλλαξε, αποθήκευσέ το
 				MidiEvent NewNote = malloc(sizeof(*NewNote));

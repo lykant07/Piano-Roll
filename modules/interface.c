@@ -116,9 +116,11 @@ void interface_draw_frame(State state) {
 		}
 		if (noteOff){
 			float noteDuration = noteOff->time - note->time;
+			percentageFallen = (state_info(state)->time - noteOff->time) / 4.0 + 1;
 			DrawRectangle(noteX, 50 + percentageFallen * fallingSpace, noteWidth, (noteDuration/4) * fallingSpace, RED);
 		} else{
-			DrawRectangle(noteX, 50 + percentageFallen * fallingSpace, noteWidth, 10, RED);
+
+			DrawRectangle(noteX, 50, noteWidth, percentageFallen * fallingSpace, RED);
 		}
 	}
 
@@ -173,7 +175,7 @@ void interface_draw_frame(State state) {
 	}
 
 
-	//----SOUND----//
+	//----PLAYBACK----//
 
 	if (!state_info(state)->paused && !state_info(state)->game_over){
 		List playbackList = state_playback_events(state, GetFrameTime());
