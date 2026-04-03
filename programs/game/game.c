@@ -12,28 +12,62 @@ State state;
 KeyState ks;
 
 //Zig Zag key pattern όπως στο demo
-int keys[23] = {KEY_A, KEY_W, KEY_S, KEY_E, KEY_D, KEY_R, KEY_F, KEY_T, KEY_G, KEY_Y, KEY_H, KEY_U, KEY_J, KEY_I, KEY_K, KEY_O, KEY_L, KEY_P, KEY_SEMICOLON, KEY_LEFT_BRACKET, KEY_APOSTROPHE, KEY_RIGHT_BRACKET, KEY_BACKSLASH};
-int total_notes = 23;
+int whiteKeys[11] = {KEY_A, KEY_S, KEY_D, KEY_F, KEY_G, KEY_H, KEY_J, KEY_K, KEY_L, KEY_SEMICOLON, KEY_APOSTROPHE};
+int blackKeys[11] = {KEY_W, KEY_E, KEY_R, KEY_T, KEY_Y, KEY_U, KEY_I, KEY_O, KEY_P, KEY_LEFT_BRACKET, KEY_RIGHT_BRACKET};
 
 void update() {
 	ks->n = IsKeyPressed(KEY_N);
 	ks->space = IsKeyPressed(KEY_SPACE);
 
+	int keys[22]; //Η σειρά των pc keys με βάση το κομμάτι του piano που αξιοποιείται
+	int startingKey = min_rec_clip_key(state) * (42.0/128); //Το min_key του clip
+	int whiteIndex = 0; int blackIndex = 0;
+
+	int keyIndex = -1;
+	for (int i = 0; i < 35 && keyIndex < startingKey; i++){
+		keyIndex++;
+		if (i%7 != 2 && i%7 != 6){ //Μαύρο πλήκτρο
+			keyIndex++;
+			if (keyIndex == startingKey){
+				startingKey++;
+				break;
+			}
+		}
+	}
+
+	keyIndex = -1;
+	int keysSaved = 0;
+	for (int i = 0; i < 35 && keyIndex < startingKey + 22; i++){
+		keyIndex++;
+		if (keyIndex >= startingKey && keyIndex < startingKey + 22){
+			keys[keysSaved++] = whiteKeys[whiteIndex++];
+		}
+		if (i % 7 != 2 && i % 7 != 6){ //Ακολουθεί μαύρο key
+			keyIndex++;
+			if (keyIndex >= startingKey && keyIndex < startingKey + 22){
+				keys[keysSaved++] = blackKeys[blackIndex++];
+			}
+		} else{
+			if (keyIndex >= startingKey && keyIndex < startingKey + 22){
+				blackIndex++;
+			}
+		}
+	}
+
 	//Καταγραφή των πλήκτρων που πατήθηκαν (ή αφέθηκαν) σε αυτο το frame
-	for (int i = 0; i < total_notes; i++){
-		int key = keys[i];
-		int note = i; //Κρατάμε το key ως 0-22 (θα το προσαρμόσουμε εντός της state_update με βάση την μικρότερη τιμή του key στο τρέχων clip)
+	for (int i = startingKey; i < startingKey + keysSaved; i++){
+		int key = keys[i - startingKey];
 
 		if (IsKeyPressed(key)) { //Μόλις πατήθηκε
-            ks->changed_keys[note] = 1;
-            ks->active_keys[note] = 100;
+            ks->changed_keys[i] = 1;
+            ks->active_keys[i] = 100;
         } else if (IsKeyDown(key)){ //Είναι πατημένο κάτω
-			ks->changed_keys[note] = -1;
+			ks->changed_keys[i] = -1;
 		} else if (IsKeyReleased(key)){ //Μόλις αφέθηκε
-            ks->changed_keys[note] = 1;
-            ks->active_keys[note] = 0;
+            ks->changed_keys[i] = 1;
+            ks->active_keys[i] = 0;
         } else{
-			ks->changed_keys[note] = -1;
+			ks->changed_keys[i] = -1;
 		}
 	}
 
@@ -43,7 +77,7 @@ void update() {
 
 int main() {
 	interface_init();
-	state = state_create("../midi/assets/back-to-black.mid");
+	state = state_create("./assets/back-to-black.mid");
 	ks = malloc(sizeof(*ks));
 	//Αρχικοποίηση του keyboard input
 	

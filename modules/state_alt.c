@@ -37,7 +37,7 @@ typedef struct clip {
 	double start;		// χρονικό σημείο έναρξης
 	double duration;	// διάρκεια
 	List recorded;  	// Ηχογραφημένα MIDI_NOTE events
-	List song;
+	List song;			// Περιέχει τις νότες του original song clip
 	List plays;     	// Λίστα με τα σημεία αναπαραγωγής του clip (τύπος ClipPlay)
 	int min_key;		// Η πιο μικρή τιμή που παίρνει το πεδίο key των MIDI_NOTEs στο clip
 }* Clip;
@@ -73,7 +73,7 @@ static Clip create_clip(State state, String name, int channel, double start, dou
 	for (ListNode node = list_first(state->midi_file->events); node != LIST_EOF; node = list_next(state->midi_file->events, node)){
 		MidiEvent event = list_node_value(state->midi_file->events, node);
 		if (event->time > start + duration) break;
-		if (event->time < start || event->type != MIDI_NOTE) continue;
+		if (event->time < start || event->type != MIDI_NOTE || event->channel != clip->channel) continue;
 
 		MidiEvent copy = malloc(sizeof(*copy));
 		*copy = *event;
@@ -174,6 +174,7 @@ int compare_midi_events(Pointer ptr1, Pointer ptr2){
 }
 
 void state_restart(State state){
+	k08midi_synth_note_off_all();
 	state->info.paused = true;
 	state->info.game_over = false;
 	state->info.accuracy = 0.0;
@@ -266,7 +267,7 @@ List state_displayed_notes(State state, double time_window) {
 		MidiEvent event = list_node_value(EventsList, node);
 		
 		if (event->time > max_time) break;
-		if (event->type != MIDI_NOTE || event->time < state->info.time) continue;
+		if (event->type != MIDI_NOTE || event->time < state->info.time || state_playing_channel(state) != event->channel) continue;
 	
 		list_insert_next(list, list_last(list), event);
 	}
@@ -472,7 +473,7 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 				
 				
 			}
-			//printf("Note Accuracy: %.2f%%\n", note_accuracy * 100);
+			printf("Note Accuracy: %.2f%%\n", note_accuracy * 100);
 		}
 		
 		//Εάν το κομμάτι παιχτεί τέλεια, το clip_accuracy είναι 1.
@@ -489,7 +490,7 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 		state->info.accuracy = ((played_clips-1)*state->info.accuracy + clip_accuracy) / played_clips;
 		state->info.score += clip_score;
 
-		//printf("Clip Accuracy: %.2f%%\n", clip_accuracy * 100);
+		printf("Clip Accuracy: %.2f%%\n", clip_accuracy * 100);
 		//printf("Total accuracy: %.2f%%\n", state->info.accuracy * 100);
 
 		if (vector_size(state->clips) != state->recording_index + 1) state->recording_index++;
@@ -498,7 +499,7 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 			if (ks->changed_keys[i] >= 0){ //Το key άλλαξε, αποθήκευσέ το
 				MidiEvent NewNote = malloc(sizeof(*NewNote));
 				NewNote->type = MIDI_NOTE;
-				NewNote->key = i + RecordingClip->min_key; //Επειδή το πληκτρολόγιο προσφέρει 23 keys, θεωρούμε πως το A ανταποκρόνεται στο μικρότερο key του τρέχων clip
+				NewNote->key = i;
 				NewNote->velocity = ks->active_keys[i];
 				NewNote->channel = RecordingClip->channel;
 				NewNote->time = state->info.time - RecordingClip->start;
@@ -525,4 +526,9 @@ void state_destroy(State state) {
 	
 	//Απελευθέρωση του state
 	if (state) free(state);
+}
+
+int min_rec_clip_key(State state){
+	Clip RecordingClip = vector_get_at(state->clips, state->recording_index);
+	return RecordingClip->min_key;
 }

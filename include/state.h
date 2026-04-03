@@ -77,3 +77,7 @@ void state_update(State state, KeyState ks, double elapsed_time);
 // Καταστρέφει την κατάσταση state ελευθερώνοντας τη δεσμευμένη μνήμη.
 
 void state_destroy(State state);
+
+// Επιστρέφει το μικρότερο key που εμφανίζεται στο clip που ηχογραφείται αυτή την στιγμή
+
+int min_rec_clip_key(State state);

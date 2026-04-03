@@ -1,5 +1,7 @@
-#include "raylib.h"
+#include <stdio.h>
+#include <assert.h>
 
+#include "raylib.h"
 #include "state.h"
 #include "interface.h"
 
@@ -13,11 +15,13 @@ void interface_init() {
 	SetTargetFPS(60);
     InitAudioDevice();
 
-	// Φόρτωση εικόνων και ήχων
-
+	bool synth_ok = k08midi_synth_init("./assets/GeneralUserGS.sf3"); //Αρχικοποίηση του software synthesizer
+    assert(synth_ok);
 }
 
 void interface_close() {
+	k08midi_synth_note_off_all();
+    k08midi_synth_close();
 	CloseAudioDevice();
 	CloseWindow();
 }
@@ -33,34 +37,130 @@ void interface_draw_frame(State state) {
 	int WhiteNoteWidth = SCREEN_WIDTH / 35.0;
 	int WhiteNoteHeight = 150;
 	int BlackNoteWidth = SCREEN_WIDTH / 65.0;
-	int BlackNoteHeight = 100;
+	int BlackNoteHeight = 90;
 	Color WhiteNoteBackground = {20, 20, 27, 255};
 	Color BlackNoteBackground = {255, 255, 255, 10};
 	Color PausedBackground = {0,0,0, 150};
+	Color WhiteNotePressed = BLUE;
+	Color BlackNotePressed = DARKBLUE;
+	int keyOffset = min_rec_clip_key(state) * (42.0/128);
+	
 
-	for (int i = 0; i < 35; i++){ //Άσπρες νότες
-		int startX = (SCREEN_WIDTH / 35.0) * i;
-		int endX = (SCREEN_WIDTH / 35.0) * (i-1);
-		int currentKeyWidth = endX - startX;
-		DrawRectangle(startX, SCREEN_HEIGHT - WhiteNoteHeight, currentKeyWidth, WhiteNoteHeight, WHITE); //Ασπρο πλήκτρο
-		DrawLine(startX, SCREEN_HEIGHT, startX, SCREEN_HEIGHT - WhiteNoteHeight, DARKGRAY); //Διαχωριστικά
-		DrawRectangle(WhiteNoteWidth * i, 50, WhiteNoteWidth, SCREEN_HEIGHT - 50 - WhiteNoteHeight, WhiteNoteBackground); //Πάνω λωρίδα
+	char whiteKeys[11] = {KEY_A, KEY_S, KEY_D, KEY_F, KEY_G, KEY_H, KEY_J, KEY_K, KEY_L, KEY_SEMICOLON, KEY_APOSTROPHE};
+	char blackKeys[11] = {KEY_W, KEY_E, KEY_R, KEY_T, KEY_Y, KEY_U, KEY_I, KEY_O, KEY_P, KEY_LEFT_BRACKET, KEY_RIGHT_BRACKET};
+	int whiteIndex = 0; int blackIndex = 0;
+	int keyIndex = -1;
+	int keyPosX[60];
+	int keyType[60] = {0,1,0,1,0,0,1,0,1,0,1,0,0,1,0,1,0,0,1,0,1,0,1,0,0,1,0,1,0,0,1,0,1,0,1,0,0,1,0,1,0,0,1,0,1,0,1,0,0,1,0,1,0,0,1,0,1,0,1,0};
+
+	//Αυτή η λούπα ελέγχει εάν το πρώτο πλήκτρο που μπορεί να πατηθεί είναι μαύρο
+	//Εαν είναι, ανεβαζουμε το offset κατα 1 ώστε να είναι λευκό
+	for (int i = 0; i < 35 && keyIndex < keyOffset; i++){
+		keyIndex++;
+		if (i%7 != 2 && i%7 != 6){ //Μαύρο πλήκτρο
+			keyIndex++;
+			if (keyIndex == keyOffset){
+				keyOffset++;
+				break;
+			}
+		}
 	}
 
-	for (int i = 0; i < 34; i++) {
-        if (i%7 == 2 || i%7 == 6) continue; // Μόνο σε αυτά τα σημεία δεν έχει μαύρα πλήκτρα
+	//Εύρεση keyPosX άσπρων πλήκτρων
+	keyIndex = -1;
+	for (int i = 0; i < 35; i++){
+		keyIndex++;
+		if (i%7 != 0 && i%7 != 3) keyIndex++;
+		keyPosX[keyIndex] = (SCREEN_WIDTH / 35.0) * i;
+	}
 
-        int blackX = ((i + 1) * (SCREEN_WIDTH / 35.0)) - (BlackNoteWidth / 2); //Πηγαίνουμε στην θέση του επόμενου άσπρου και μετά πάμε πίσω κατά μισό το μήκος του μαύρου πλήκτρου (ώστε να βρεθεί στην μέση του διαχωριστικού)  
+	//Εύρεση keyPosX μαύρων πλήκτρων
+	keyIndex = -1;
+	for (int i = 0; i < 35; i++){
+		keyIndex++;
+		if (i%7 != 2 && i%7 != 6){ //Ακολουθεί μαύρο πλήκτρο
+			keyIndex++;
+			keyPosX[keyIndex] = ((i+1) * (SCREEN_WIDTH / 35.0)) - (BlackNoteWidth / 2); //Πηγαίνουμε στην θέση του επόμενου άσπρου και μετά πάμε πίσω κατά μισό το μήκος του μαύρου πλήκτρου (ώστε να βρεθεί στην μέση του διαχωριστικού)
+		}
+	}
 
-        DrawRectangle(blackX, SCREEN_HEIGHT - WhiteNoteHeight, BlackNoteWidth, BlackNoteHeight, BLACK); //Μαύρο πλήκτρο
-        DrawRectangle(blackX, 50, BlackNoteWidth, SCREEN_HEIGHT - 50 - WhiteNoteHeight, BlackNoteBackground); //Πάνω λωρίδα
-    }
+	DrawRectangle(0, 50, SCREEN_WIDTH, SCREEN_HEIGHT - 50 - WhiteNoteHeight, WhiteNoteBackground); //Οι λωρίδες των άσπρων πλήκτρων
+
+	keyIndex = -1;
+	for (int i = 0; i < 35; i++){ //Σχεδίαση λωρίδων μαύρων πλήκτρων
+		keyIndex++;
+		if (i%7 != 2 && i%7 != 6){
+			keyIndex++;
+			DrawRectangle(keyPosX[keyIndex], 50, BlackNoteWidth, SCREEN_HEIGHT - 50 - WhiteNoteHeight, BlackNoteBackground);
+		}
+	}
+
+	//FALLING NOTES
+	List fallingNotes = state_displayed_notes(state, 4);
+	for (ListNode node = list_first(fallingNotes); node != LIST_EOF; node = list_next(fallingNotes, node)){
+		MidiEvent note = list_node_value(fallingNotes, node);
+		if (note->velocity == 0) continue;
+		MidiEvent noteOff = NULL;
+		int fallingSpace = SCREEN_HEIGHT - WhiteNoteHeight - 50;
+		float percentageFallen = (state_info(state)->time - note->time) / 4.0 + 1;
+		int displayedKey = keyOffset + note->key - min_rec_clip_key(state);
+		int noteX = keyPosX[displayedKey];
+		int noteWidth = keyType[displayedKey] == 0 ? WhiteNoteWidth : BlackNoteWidth;
+
+		for (ListNode searchNode = list_next(fallingNotes, node); searchNode != LIST_EOF; searchNode = list_next(fallingNotes, searchNode)){
+			MidiEvent searchEvent = list_node_value(fallingNotes, searchNode);
+			if (searchEvent->channel == note->channel && searchEvent->key == note->key && searchEvent->velocity == 0){
+				noteOff = searchEvent;
+				break;
+			}
+		}
+		if (noteOff){
+			float noteDuration = noteOff->time - note->time;
+			DrawRectangle(noteX, 50 + percentageFallen * fallingSpace, noteWidth, (noteDuration/4) * fallingSpace, RED);
+		} else{
+			DrawRectangle(noteX, 50 + percentageFallen * fallingSpace, noteWidth, 10, RED);
+		}
+	}
+
+	
+	keyIndex = -1;
+	for (int i = 0; i < 35; i++){ //Σχεδιασμός άσπρων πλήκτρων
+		keyIndex++;
+		if (i% 7 != 0 && i%7 != 3) keyIndex++; //Περάσαμε μια μαύρη νότα
+		int endX = (SCREEN_WIDTH / 35.0) * (i+1);
+		int currentKeyWidth = endX - keyPosX[keyIndex];
+		DrawRectangle(keyPosX[keyIndex], SCREEN_HEIGHT - WhiteNoteHeight, currentKeyWidth, WhiteNoteHeight, WHITE); //Ασπρο πλήκτρο
+		DrawLine((SCREEN_WIDTH / 35.0) * (i+1), SCREEN_HEIGHT, (SCREEN_WIDTH / 35.0) * (i+1), SCREEN_HEIGHT - WhiteNoteHeight, DARKGRAY); //Διαχωριστικά
+
+		if (keyIndex >= keyOffset && keyIndex < keyOffset + 22 && whiteIndex < 11){
+			if (IsKeyDown(whiteKeys[whiteIndex]) && !state_info(state)->paused) DrawRectangle(keyPosX[keyIndex], SCREEN_HEIGHT - WhiteNoteHeight, currentKeyWidth, WhiteNoteHeight, WhiteNotePressed); //Ασπρο ενεργό πλήκτρο
+			DrawText(TextFormat("%c", whiteKeys[whiteIndex]), keyPosX[keyIndex] + WhiteNoteWidth/2 - MeasureText(TextFormat("%c", whiteKeys[whiteIndex]), 15) / 2, SCREEN_HEIGHT - WhiteNoteHeight/4, 15, BLACK);
+			whiteIndex++;
+		}
+	}
+
+	keyIndex = -1;
+	for (int i = 0; i < 35; i++){ //Σχεδιασμός μαύρων πλήκτρων
+		keyIndex++;
+		if (i% 7 != 2 && i%7 != 6){ //Μαύρο πλήκτρο
+			keyIndex++;
+			DrawRectangle(keyPosX[keyIndex], SCREEN_HEIGHT - WhiteNoteHeight, BlackNoteWidth, BlackNoteHeight, BLACK); //Μαύρο πλήκτρο
+			if (keyIndex >= keyOffset && keyIndex < keyOffset + 22 && blackIndex < 11){
+				if (IsKeyDown(blackKeys[blackIndex]) && !state_info(state)->paused) DrawRectangle(keyPosX[keyIndex], SCREEN_HEIGHT - WhiteNoteHeight, BlackNoteWidth, BlackNoteHeight, BlackNotePressed); //Μαύρο ενεργό πλήκτρο
+				DrawText(TextFormat("%c", blackKeys[blackIndex]), keyPosX[keyIndex] + BlackNoteWidth/2 - MeasureText(TextFormat("%c", blackKeys[blackIndex]),15) / 2, SCREEN_HEIGHT - WhiteNoteHeight + BlackNoteHeight/1.3, 15, WHITE);
+				blackIndex++;
+			}
+		} else{
+			if (keyIndex >= keyOffset && keyIndex < keyOffset + 22) blackIndex++;
+		}
+	}
 
 	//----TOP BAR----//
 	DrawRectangle(0,0,SCREEN_WIDTH, 50, BLACK); //Main
 	DrawRectangle(0, 50, SCREEN_WIDTH, 3, DARKGRAY); //Bottom outline
-	DrawText(TextFormat("Time: %.1f", state_info(state)->time),20, 15, 20, WHITE);
-	DrawFPS(SCREEN_WIDTH - 100, 15);
+	DrawText(TextFormat("Time: %.1f", state_info(state)->time),20, 15, 20, WHITE); //Time
+	DrawText(TextFormat("Acc: %.1f%%", state_info(state)->accuracy * 100),SCREEN_WIDTH - 220, 15, 20, WHITE); //Accuracy
+	DrawFPS(SCREEN_WIDTH - 100, 15); //FPS
 
 
 	//----PAUSED SCREEN----//
@@ -70,6 +170,35 @@ void interface_draw_frame(State state) {
 		DrawText("SPACE: Resume/Pause", SCREEN_WIDTH/2 - MeasureText("SPACE: Resume/Pause", 30)/2, 280, 30, WHITE);
 		DrawText("BACKSPACE: Restart", SCREEN_WIDTH/2 - MeasureText("BACKSPACE: Restart", 30)/2, 330, 30, WHITE);
 	}
+
+
+	//----SOUND----//
+
+	if (!state_info(state)->paused && !state_info(state)->game_over){
+		List playbackList = state_playback_events(state, GetFrameTime());
+		for (ListNode node = list_first(playbackList); node != LIST_EOF; node = list_next(playbackList, node)){
+			MidiEvent event = list_node_value(playbackList, node);
+			switch (event->type) {
+				case MIDI_NOTE:
+					k08midi_synth_note(event->channel, event->key, event->velocity);
+					break;
+
+				case MIDI_CONTROL_CHANGE:
+					k08midi_synth_set_control(event->channel, event->control, event->control_value);
+					break;
+
+				case MIDI_PROGRAM_CHANGE:
+					// Τα drums δεν ρυθμίζονται από το program number, όπως τα περισσότερα όργανα,
+					// αλλά βρίσκονται από σύμβαση στο channel 10 (id 9).
+					k08midi_synth_set_program(event->channel, event->program, event->channel == 9);
+					break;
+
+				default:
+					break;
+			}
+		}
+	}
+
 
 	EndDrawing();
 }
