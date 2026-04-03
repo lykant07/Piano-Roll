@@ -151,6 +151,7 @@ void interface_draw_frame(State state) {
 				blackIndex++;
 			}
 		} else{
+			//Δεν υπάρχει μαύρο πλήκτρο εδώ, προσπερνάμε το αντίστοιχο γράμμα
 			if (keyIndex >= keyOffset && keyIndex < keyOffset + 22) blackIndex++;
 		}
 	}

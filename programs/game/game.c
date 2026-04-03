@@ -20,9 +20,12 @@ void update() {
 	ks->space = IsKeyPressed(KEY_SPACE);
 
 	int keys[22]; //Η σειρά των pc keys με βάση το κομμάτι του piano που αξιοποιείται
-	int startingKey = min_rec_clip_key(state) * (42.0/128); //Το min_key του clip
+	int startingKey = min_rec_clip_key(state) * (42.0/128); //Το πιο μικρό πλήκτρο του εικονικού πιάνου που μπορεί να πατηθεί
+	int realMinKey = min_rec_clip_key(state);
 	int whiteIndex = 0; int blackIndex = 0;
 
+	//Αυτή η λούπα ελέγχει εάν το πρώτο πλήκτρο που μπορεί να πατηθεί είναι μαύρο
+	//Εαν είναι, ανεβαζουμε το startingKey κατα 1 ώστε να είναι λευκό
 	int keyIndex = -1;
 	for (int i = 0; i < 35 && keyIndex < startingKey; i++){
 		keyIndex++;
@@ -35,10 +38,11 @@ void update() {
 		}
 	}
 
+	//Εύρεση των πλήκτρων που μπορούν να πατηθούν (εξαιρούμε τα γράμματα στο blackKeys που δεν υπάρχουν)
 	keyIndex = -1;
 	int keysSaved = 0;
 	for (int i = 0; i < 35 && keyIndex < startingKey + 22; i++){
-		keyIndex++;
+		keyIndex++; //Άσπρο πλήκτρο
 		if (keyIndex >= startingKey && keyIndex < startingKey + 22){
 			keys[keysSaved++] = whiteKeys[whiteIndex++];
 		}
@@ -49,14 +53,15 @@ void update() {
 			}
 		} else{
 			if (keyIndex >= startingKey && keyIndex < startingKey + 22){
+				//Δεν υπάρχει μαύρο πλήκτρο εδώ, προσπερνάμε το αντίστοιχο γράμμα
 				blackIndex++;
 			}
 		}
 	}
 
 	//Καταγραφή των πλήκτρων που πατήθηκαν (ή αφέθηκαν) σε αυτο το frame
-	for (int i = startingKey; i < startingKey + keysSaved; i++){
-		int key = keys[i - startingKey];
+	for (int i = realMinKey; i < realMinKey + keysSaved; i++){
+		int key = keys[i - realMinKey];
 
 		if (IsKeyPressed(key)) { //Μόλις πατήθηκε
             ks->changed_keys[i] = 1;
