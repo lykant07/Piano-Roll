@@ -21,6 +21,7 @@ struct state {
 	List midi_events;        // MIDI events προς αναπαραγωγή
 	Vector clips;            // Clip προς ηχογράφηση
 	uint recording_index;    // index του τρέχοντος (ή επόμενου) clip
+	List full_song_track;	// Περιέχει όλες τις νότες που θα εμφανιστούν στον παίκτη
 };
 
 // Τμήμα του τραγουδιού στο οποίο υπάρχει marker "rec" και ο χρήστης πρέπει να
@@ -92,6 +93,7 @@ static Clip create_clip(State state, String name, int channel, double start, dou
 		MidiEvent copy = malloc(sizeof(*copy));
 		*copy = *event;
 		list_insert_next(clip->song, list_last(clip->song), copy);
+		list_insert_next(state->full_song_track, list_last(state->full_song_track), copy);
 		if (event->key < clip->min_key) clip->min_key = event->key;
 	}
 	clip->plays = list_create(free);
@@ -172,7 +174,9 @@ void state_restart(State state){
 	state->info.level = 1;
 	list_destroy(state->midi_events);
 	state->midi_events = list_create(free);
+	list_destroy(state->full_song_track);
 	vector_destroy(state->clips);
+	state->full_song_track = list_create(NULL);
 	create_clips(state);
 	state->recording_index = 0;
 	append_song_control_events(state);
@@ -195,6 +199,7 @@ State state_create(String midi_file) {
 	state->midi_file = k08midi_file_read(midi_file);
 	assert(state->midi_file != NULL);
 
+	state->full_song_track = list_create(NULL);
 	create_clips(state);
 	assert(vector_size(state->clips) > 0);
 	state->recording_index = 0;
@@ -243,31 +248,11 @@ List state_displayed_notes(State state, double time_window) {
 	// Προσπέλαση των events στο τρέχων clip (ή και τα επόμενα εφόσον χρειάζεται)
 	//και αποθήκευσή όσων είναι μεταξύ του χρονικού ορίου
 	
-	Clip currentClip = vector_get_at(state->clips, state->recording_index);
-	List currentClipNotes = currentClip->song;
-	ListNode node = list_first(currentClipNotes);
-	while (node != LIST_EOF){
-		MidiEvent event = list_node_value(currentClipNotes, node);
-		if (event->time < state->info.time){
-			if (list_next(currentClipNotes, node) == LIST_EOF){
-				currentClip = vector_get_at(state->clips, state->recording_index+1);
-				currentClipNotes = currentClip->song;
-				node = list_first(currentClipNotes);
-			} else{
-				node = list_next(currentClipNotes, node);
-			}
-			continue;
-		}
+	for (ListNode node = list_first(state->full_song_track); node != LIST_EOF; node = list_next(state->full_song_track, node)){
+		MidiEvent event = list_node_value(state->full_song_track, node);
+		if (event->time < state->info.time) continue;
 		if (event->time > max_time) break;
 		list_insert_next(list, list_last(list), event);
-		
-		if (list_next(currentClipNotes, node) == LIST_EOF){
-			currentClip = vector_get_at(state->clips, state->recording_index+1);
-			currentClipNotes = currentClip->song;
-			node = list_first(currentClipNotes);
-		} else{
-			node = list_next(currentClipNotes, node);
-		}
 	}
 
 	return list;

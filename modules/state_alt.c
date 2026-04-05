@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <assert.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -264,32 +265,11 @@ List state_displayed_notes(State state, double time_window) {
 	// Προσπέλαση των events στο τρέχων clip (ή και τα επόμενα εφόσον χρειάζεται)
 	//και αποθήκευσή όσων είναι μεταξύ του χρονικού ορίου
 	
-	//List EventsList = state->midi_file->events;
-	Clip currentClip = vector_get_at(state->clips, state->recording_index);
-	List currentClipNotes = currentClip->song;
-	ListNode node = state->next_node;
-	while (node != LIST_EOF){
-		MidiEvent event = list_node_value(currentClipNotes, node);
-		if (event->time < state->info.time){
-			if (list_next(currentClipNotes, node) == LIST_EOF){
-				currentClip = vector_get_at(state->clips, state->recording_index+1);
-				currentClipNotes = currentClip->song;
-				node = list_first(currentClipNotes);
-			} else{
-				node = list_next(currentClipNotes, node);
-			}
-			continue;
-		}
+	ListNode firstNode = state->next_node;
+	for (ListNode node = firstNode; node != LIST_EOF; node = list_next(state->full_song_track, node)){
+		MidiEvent event = list_node_value(state->full_song_track, node);
 		if (event->time > max_time) break;
 		list_insert_next(list, list_last(list), event);
-		
-		if (list_next(currentClipNotes, node) == LIST_EOF){
-			currentClip = vector_get_at(state->clips, state->recording_index+1);
-			currentClipNotes = currentClip->song;
-			node = list_first(currentClipNotes);
-		} else{
-			node = list_next(currentClipNotes, node);
-		}
 	}
 
 	return list;
@@ -542,7 +522,7 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 				NewNote->velocity = ks->active_keys[i];
 				NewNote->channel = RecordingClip->channel;
 				NewNote->time = state->info.time - RecordingClip->start;
-				printf("Saved [MIDI NOTE] t=%.3f ch=%d key=%d velocity=%d to recorded.\n", NewNote->time, NewNote->channel, NewNote->key, NewNote->velocity);
+				//printf("Saved [MIDI NOTE] t=%.3f ch=%d key=%d velocity=%d to recorded.\n", NewNote->time, NewNote->channel, NewNote->key, NewNote->velocity);
 				list_insert_next(RecordingClip->recorded, list_last(RecordingClip->recorded), NewNote);
 			}
 		}
@@ -558,6 +538,9 @@ void state_destroy(State state) {
 
 	//Απελευθέρωση του state->clips
 	if (state->clips) vector_destroy(state->clips);
+
+	//Απελευθέρωση του state->full_song_track
+	if (state->full_song_track) list_destroy(state->full_song_track);
 	
 	//Απελευθέρωση του state
 	if (state) free(state);

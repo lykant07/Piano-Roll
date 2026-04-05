@@ -7,8 +7,6 @@
 
 Color channel_color[16] = {RED, GREEN, BLUE, ORANGE, YELLOW, PINK, PURPLE, WHITE, LIGHTGRAY, DARKBLUE, BROWN, DARKPURPLE, LIME, GOLD, DARKBROWN, DARKGRAY};
 
-
-
 void interface_init() {
 	// Αρχικοποίηση του παραθύρου
 	InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Piano roll");
@@ -32,7 +30,7 @@ void interface_draw_frame(State state) {
 
 	// Καθαρισμός, θα τα σχεδιάσουμε όλα από την αρχή
 	ClearBackground(RAYWHITE);
-
+	
 	//----PIANO----//
 	int WhiteNoteWidth = SCREEN_WIDTH / 35.0;
 	int WhiteNoteHeight = 150;
@@ -140,7 +138,6 @@ void interface_draw_frame(State state) {
 		}
 	}
 
-	
 	keyIndex = -1;
 	for (int i = 0; i < 35; i++){ //Σχεδιασμός άσπρων πλήκτρων
 		keyIndex++;
@@ -192,7 +189,6 @@ void interface_draw_frame(State state) {
 
 
 	//----PLAYBACK----//
-
 	if (!state_info(state)->paused && !state_info(state)->game_over){
 		List playbackList = state_playback_events(state, GetFrameTime());
 		for (ListNode node = list_first(playbackList); node != LIST_EOF; node = list_next(playbackList, node)){
@@ -217,7 +213,6 @@ void interface_draw_frame(State state) {
 			}
 		}
 	}
-
 
 	EndDrawing();
 }
