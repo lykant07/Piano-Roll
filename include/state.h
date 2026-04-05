@@ -78,6 +78,10 @@ void state_update(State state, KeyState ks, double elapsed_time);
 
 void state_destroy(State state);
 
-// Επιστρέφει το μικρότερο key που εμφανίζεται στο clip που ηχογραφείται αυτή την στιγμή
+//----Οι παρακάτω συναρτήσεις χρησιμοποιούνται ΑΠΟΚΛΕΙΣΤΙΚΑ για το interface και όχι το backend.----//
 
-int min_rec_clip_key(State state);
+// Επιστρέφει το μικρότερο key που εμφανίζεται στο clip που ηχογραφείται αυτή την στιγμή
+int min_clip_key(State state, int index);
+
+//Επιστρέφει το τρέχον recording index του state.
+int state_recording_index(State state);

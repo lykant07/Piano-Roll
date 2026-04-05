@@ -19,9 +19,10 @@ void update() {
 	ks->n = IsKeyPressed(KEY_N);
 	ks->space = IsKeyPressed(KEY_SPACE);
 
+	int recordingIndex = state_recording_index(state);
 	int keys[22]; //Η σειρά των pc keys με βάση το κομμάτι του piano που αξιοποιείται
-	int startingKey = min_rec_clip_key(state) * (42.0/128); //Το πιο μικρό πλήκτρο του εικονικού πιάνου που μπορεί να πατηθεί
-	int realMinKey = min_rec_clip_key(state);
+	int startingKey = min_clip_key(state, recordingIndex) * (42.0/128); //Το πιο μικρό πλήκτρο του εικονικού πιάνου που μπορεί να πατηθεί
+	int realMinKey = min_clip_key(state, recordingIndex);
 	int whiteIndex = 0; int blackIndex = 0;
 
 	//Αυτή η λούπα ελέγχει εάν το πρώτο πλήκτρο που μπορεί να πατηθεί είναι μαύρο
@@ -62,15 +63,16 @@ void update() {
 	//Καταγραφή των πλήκτρων που πατήθηκαν (ή αφέθηκαν) σε αυτο το frame
 	for (int i = realMinKey; i < realMinKey + keysSaved; i++){
 		int key = keys[i - realMinKey];
-
 		if (IsKeyPressed(key)) { //Μόλις πατήθηκε
             ks->changed_keys[i] = 1;
             ks->active_keys[i] = 100;
+			k08midi_synth_note(state_playing_channel(state), i, 100);
         } else if (IsKeyDown(key)){ //Είναι πατημένο κάτω
 			ks->changed_keys[i] = -1;
 		} else if (IsKeyReleased(key)){ //Μόλις αφέθηκε
             ks->changed_keys[i] = 1;
             ks->active_keys[i] = 0;
+			k08midi_synth_note(state_playing_channel(state), i, 0);
         } else{
 			ks->changed_keys[i] = -1;
 		}

@@ -5,7 +5,7 @@
 #include "state.h"
 #include "interface.h"
 
-// Assets
+Color channel_color[16] = {RED, GREEN, BLUE, ORANGE, YELLOW, PINK, PURPLE, WHITE, LIGHTGRAY, DARKBLUE, BROWN, DARKPURPLE, LIME, GOLD, DARKBROWN, DARKGRAY};
 
 
 
@@ -43,7 +43,8 @@ void interface_draw_frame(State state) {
 	Color PausedBackground = {0,0,0, 150};
 	Color WhiteNotePressed = BLUE;
 	Color BlackNotePressed = DARKBLUE;
-	int keyOffset = min_rec_clip_key(state) * (42.0/128);
+	int recordingIndex = state_recording_index(state);
+	int keyOffset = min_clip_key(state, recordingIndex) * (42.0/128);
 	
 
 	char whiteKeys[11] = {KEY_A, KEY_S, KEY_D, KEY_F, KEY_G, KEY_H, KEY_J, KEY_K, KEY_L, KEY_SEMICOLON, KEY_APOSTROPHE};
@@ -101,9 +102,25 @@ void interface_draw_frame(State state) {
 		MidiEvent note = list_node_value(fallingNotes, node);
 		if (note->velocity == 0) continue;
 		MidiEvent noteOff = NULL;
+		
 		int fallingSpace = SCREEN_HEIGHT - WhiteNoteHeight - 50;
 		float percentageFallen = (state_info(state)->time - note->time) / 4.0 + 1;
-		int displayedKey = keyOffset + note->key - min_rec_clip_key(state);
+		int displayedKey = keyOffset + note->key - min_clip_key(state, recordingIndex);
+		if (note->channel != state_playing_channel(state)){ //Η νότα είναι του επόμενου clip, άρα έχει διαφορετικό keyOffset, άρα διαφορετικό displayedKey.
+			int newOffset = min_clip_key(state, recordingIndex+1) * (42.0/128); //Υπολογίζουμε εκ νέου το displayedKey με βάση το νέο keyOffset
+			keyIndex = -1;
+			for (int i = 0; i < 35 && keyIndex < newOffset; i++){
+				keyIndex++;
+				if (i%7 != 2 && i%7 != 6){ //Μαύρο πλήκτρο
+					keyIndex++;
+					if (keyIndex == newOffset){
+						newOffset++;
+						break;
+					}
+				}
+			}
+			displayedKey = newOffset + note->key - min_clip_key(state, recordingIndex+1);
+		}
 		int noteX = keyPosX[displayedKey];
 		int noteWidth = keyType[displayedKey] == 0 ? WhiteNoteWidth : BlackNoteWidth;
 
@@ -117,10 +134,9 @@ void interface_draw_frame(State state) {
 		if (noteOff){
 			float noteDuration = noteOff->time - note->time;
 			percentageFallen = (state_info(state)->time - noteOff->time) / 4.0 + 1;
-			DrawRectangle(noteX, 50 + percentageFallen * fallingSpace, noteWidth, (noteDuration/4) * fallingSpace, RED);
+			DrawRectangle(noteX, 50 + percentageFallen * fallingSpace, noteWidth, (noteDuration/4) * fallingSpace, channel_color[note->channel]);
 		} else{
-
-			DrawRectangle(noteX, 50, noteWidth, percentageFallen * fallingSpace, RED);
+			DrawRectangle(noteX, 50, noteWidth, percentageFallen * fallingSpace, channel_color[note->channel]);
 		}
 	}
 

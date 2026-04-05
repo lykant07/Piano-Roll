@@ -240,18 +240,34 @@ List state_displayed_notes(State state, double time_window) {
 	List list = list_create(NULL); // Η λίστα την οποία θα επιστρέψουμε (δεν περναμε συναρτηση destroy
 	//επειδή τα στοιχεία της λίστας θα αποδεσμευτούν από την k08midi_file_destroy αργότερα
 
-	// Προσπέλαση των events sto midi_file και αποθήκευσή όσων είναι MIDI_NOTES μεταξύ του χρονικού ορίου
-	// στην λίστα μας, μέχρις ότου να ξεπεραστεί το χρονικό όριο max_time.
+	// Προσπέλαση των events στο τρέχων clip (ή και τα επόμενα εφόσον χρειάζεται)
+	//και αποθήκευσή όσων είναι μεταξύ του χρονικού ορίου
 	
-	List EventsList = state->midi_file->events;
-	for (ListNode node = list_first(EventsList);
-		node != LIST_EOF && ((MidiEvent)list_node_value(EventsList, node))->time <= max_time;
-		node = list_next(EventsList, node)){
-
-		MidiEvent event = list_node_value(EventsList, node);
-
-		if (event->time < state->info.time || event->type != MIDI_NOTE || event->channel != state_playing_channel(state)) continue;
+	Clip currentClip = vector_get_at(state->clips, state->recording_index);
+	List currentClipNotes = currentClip->song;
+	ListNode node = list_first(currentClipNotes);
+	while (node != LIST_EOF){
+		MidiEvent event = list_node_value(currentClipNotes, node);
+		if (event->time < state->info.time){
+			if (list_next(currentClipNotes, node) == LIST_EOF){
+				currentClip = vector_get_at(state->clips, state->recording_index+1);
+				currentClipNotes = currentClip->song;
+				node = list_first(currentClipNotes);
+			} else{
+				node = list_next(currentClipNotes, node);
+			}
+			continue;
+		}
+		if (event->time > max_time) break;
 		list_insert_next(list, list_last(list), event);
+		
+		if (list_next(currentClipNotes, node) == LIST_EOF){
+			currentClip = vector_get_at(state->clips, state->recording_index+1);
+			currentClipNotes = currentClip->song;
+			node = list_first(currentClipNotes);
+		} else{
+			node = list_next(currentClipNotes, node);
+		}
 	}
 
 	return list;
@@ -414,7 +430,7 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 				//Εχουμε όλα τα απαραίτητα notes, υπολογισμός accuracy
 				double songNoteDuration = songNoteOff->time - songNote->time;
 				double recNoteDuration = matchingNoteOff->time - matchingNote->time;
-				double time_diff = fabs(songNote->time - (matchingNote->time + RecordingClip->duration));
+				double time_diff = fabs(songNote->time - (matchingNote->time + RecordingClip->start));
 				double duration_diff = fabs(songNoteDuration - recNoteDuration);
 				double diff = time_diff + duration_diff;
 				if (songNote->channel == 9) diff = time_diff; //Αγνοούμε το duration_diff στα drums
@@ -485,8 +501,12 @@ void state_destroy(State state) {
 	if (state) free(state);
 }
 
-int min_rec_clip_key(State state){
-	Clip RecordingClip = vector_get_at(state->clips, state->recording_index);
+int min_clip_key(State state, int index){
+	Clip RecordingClip = vector_get_at(state->clips, index);
 	return RecordingClip->min_key;
+}
+
+int state_recording_index(State state){
+	return state->recording_index;
 }
 
