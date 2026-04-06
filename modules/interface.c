@@ -175,12 +175,19 @@ void interface_draw_frame(State state) {
 	DrawRectangle(0,0,SCREEN_WIDTH, 50, BLACK); //Main
 	DrawRectangle(0, 50, SCREEN_WIDTH, 3, DARKGRAY); //Bottom outline
 	DrawText(TextFormat("Time: %.1f", state_info(state)->time),20, 15, 20, WHITE); //Time
+	DrawText(TextFormat("Level %d", state_info(state)->level),150, 15, 20, GOLD); //Level
+	Color minAccCol = state_info(state)->accuracy > get_min_accuracy(state) ? GREEN : RED;
+	DrawText(TextFormat("Min. Acc: %.2f%%", 100*get_min_accuracy(state)),250, 15, 20, minAccCol); //Min Accuracy
 	DrawText(TextFormat("Acc: %.1f%%", state_info(state)->accuracy * 100),SCREEN_WIDTH - 220, 15, 20, WHITE); //Accuracy
 	DrawFPS(SCREEN_WIDTH - 100, 15); //FPS
 
 
-	//----PAUSED SCREEN----//
-	if (state_info(state)->paused){
+	//----PAUSED / GAME OVER SCREEN----//
+	if (state_info(state)->game_over){
+		DrawRectangle(0,0, SCREEN_WIDTH, SCREEN_HEIGHT, PausedBackground);
+		DrawText("GAME OVER", SCREEN_WIDTH/2 - MeasureText("GAME OVER", 60)/2, 200, 60, WHITE);
+		DrawText("PRESS SPACE TO RESTART", SCREEN_WIDTH/2 - MeasureText("PRESS SPACE TO RESTART", 30)/2, 280, 30, WHITE);
+	} else if (state_info(state)->paused){
 		DrawRectangle(0,0, SCREEN_WIDTH, SCREEN_HEIGHT, PausedBackground);
 		DrawText("PAUSED", SCREEN_WIDTH/2 - MeasureText("PAUSED", 60)/2, 200, 60, WHITE);
 		DrawText("SPACE: Resume/Pause", SCREEN_WIDTH/2 - MeasureText("SPACE: Resume/Pause", 30)/2, 280, 30, WHITE);

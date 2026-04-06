@@ -176,14 +176,19 @@ int compare_midi_events(Pointer ptr1, Pointer ptr2){
 	return 0;
 }
 
-void state_restart(State state){
+float get_min_accuracy(State state){
+	int lvl = state->info.level;
+	return sqrt(1 - pow((lvl-100), 2)/(10000)); //Ο τύπος που δίνει το min accuracy για κάθε lvl.
+}
+
+void state_restart(State state, int newLevel){
 	k08midi_synth_note_off_all();
-	state->info.paused = true;
+	if (newLevel == 1) state->info.paused = true;
 	state->info.game_over = false;
 	state->info.accuracy = 0.0;
 	state->info.score = 0.0;
 	state->info.time = 0.0;
-	state->info.level = 1;
+	state->info.level = newLevel;
 	set_destroy(state->midi_events);
 	state->midi_events = set_create(compare_midi_events, free);
 	list_destroy(state->full_song_track);
@@ -292,7 +297,7 @@ List state_playback_events(State state, double since) {
 
 	Set EventsSet = state->midi_events;
 	for (SetNode node = state->newest_recorded; //Γνωρίζουμε ήδη από που ξεκινάμε
-		node != SET_EOF;
+		node != SET_BOF;
 		node = set_previous(EventsSet, node)){
 
 		MidiEvent event = set_node_value(EventsSet, node);
@@ -305,7 +310,10 @@ List state_playback_events(State state, double since) {
 }
 
 void state_update(State state, KeyState ks, double elapsed_time) {
-	if ((state->info.paused || state->info.game_over) && ks->space){
+
+	if (state->info.game_over && ks->space){
+		state_restart(state, 1);
+	} else if (state->info.paused && ks->space){
 		//printf("GAME UNPAUSED\n");
 		state->info.paused = false; state->info.game_over = false;
 	} else if (!state->info.paused && ks->space){
@@ -314,7 +322,7 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 	}
 
 	if ((state->info.paused && !ks->n) || state->info.game_over){
-		if (IsKeyPressed(KEY_BACKSPACE)) state_restart(state);
+		if (IsKeyPressed(KEY_BACKSPACE)) state_restart(state, 1);
 		return; //Δεν αλλάζει κάτι στο game state
 	}
 
@@ -329,6 +337,7 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 			break;
 		}
 	}
+
 	
 	//Ενημέρωση του state->newest_recorded
 	for (SetNode node = set_next(state->midi_events, state->newest_recorded); node != SET_EOF; node = set_next(state->midi_events, node)){
@@ -337,6 +346,7 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 		if (event->type != MIDI_LYRIC && event->type != MIDI_MARKER){
 			//printf("Updated state->newest_recorded\n");
 			state->newest_recorded = node;
+			if (event->type == MIDI_NOTE) printf("[MIDI NOTE] t=%.3f ch=%d key=%d velocity=%d\n", event->time, event->channel, event->key, event->velocity);
 		}
 	}
 	
@@ -410,18 +420,6 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 			if (event->type == MIDI_NOTE && event->velocity != 0) played_note_on_count++;
 		}
 
-		printf("----------SONG CLIP----------\n");
-		for (ListNode node = list_first(SongClip); node != LIST_EOF; node = list_next(SongClip, node)){
-			MidiEvent event = list_node_value(SongClip, node);
-			printf("[MIDI NOTE] t=%.3f ch=%d key=%d velocity=%d\n", event->time, event->channel, event->key, event->velocity);
-		}
-
-		printf("----------RECORDED CLIP----------\n");
-		for (ListNode node = list_first(RecordingClip->recorded); node != LIST_EOF; node = list_next(RecordingClip->recorded, node)){
-			MidiEvent event = list_node_value(RecordingClip->recorded, node);
-			printf("[MIDI NOTE] t=%.3f ch=%d key=%d velocity=%d\n", event->time + RecordingClip->start, event->channel, event->key, event->velocity);
-		}
-
 		//Προσπελάζουμε τα notes του original clip και για κάθε ένα από αυτά βρίσκουμε το match τους
 		for (ListNode songNode = list_first(SongClip); songNode != LIST_EOF; songNode = list_next(SongClip, songNode)){
 			double note_accuracy = 0;
@@ -451,7 +449,7 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 			}
 			
 			if (matchingNote && matchingNoteOff){
-				printf("Note found [MIDI NOTE] t=%.3f ch=%d key=%d velocity=%d\n", matchingNote->time, matchingNote->channel, matchingNote->key, matchingNote->velocity);
+				//printf("Note found [MIDI NOTE] t=%.3f ch=%d key=%d velocity=%d\n", matchingNote->time, matchingNote->channel, matchingNote->key, matchingNote->velocity);
 				MidiEvent songNoteOff = NULL;
 				//Εύρεση του songNoteOff
 				for (ListNode searchNode = list_next(SongClip, songNode); searchNode != LIST_EOF && !songNoteOff; searchNode = list_next(SongClip, searchNode)){
@@ -488,11 +486,6 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 				
 				
 			}
-			if (song_note_on_count > played_note_on_count){
-				printf("Note Accuracy: %.2f%%\n", note_accuracy * 100 * song_note_on_count);
-			} else{
-				printf("Note Accuracy: %.2f%%\n", note_accuracy * 100 * played_note_on_count);
-			}
 		}
 		
 		//Εάν το κομμάτι παιχτεί τέλεια, το clip_accuracy είναι 1.
@@ -509,10 +502,20 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 		state->info.accuracy = ((played_clips-1)*state->info.accuracy + clip_accuracy) / played_clips;
 		state->info.score += clip_score;
 
-		printf("Clip Accuracy: %.2f%%\n", clip_accuracy * 100);
+		//printf("Clip Accuracy: %.2f%%\n", clip_accuracy * 100);
 		//printf("Total accuracy: %.2f%%\n", state->info.accuracy * 100);
 
-		if (vector_size(state->clips) != state->recording_index + 1) state->recording_index++;
+		if (vector_size(state->clips) != state->recording_index + 1){
+			state->recording_index++;
+		} else{
+			if (state->info.accuracy < get_min_accuracy(state)){
+				state->info.game_over = true;
+				printf("GAME OVER\n");
+			} else{
+				printf("NEXT LEVEL\n");
+				state_restart(state, state->info.level + 1);
+			}
+		}
 	} else if (state->info.time >= RecordingClip->start - 0.1){ //Ηχογράφηση του clip (0.1 tolerance στο παίξιμο νοτών)
 		for (int i = 0; i < 128; i++){
 			if (ks->changed_keys[i] >= 0){ //Το key άλλαξε, αποθήκευσέ το

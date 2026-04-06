@@ -80,6 +80,9 @@ void state_destroy(State state);
 
 //----Οι παρακάτω συναρτήσεις χρησιμοποιούνται ΑΠΟΚΛΕΙΣΤΙΚΑ για το interface και όχι το backend.----//
 
+//Επιστρέφει το ελάχιστο accuracy που χρειάζεται για να περαστεί το τρέχων level.
+float get_min_accuracy(State state);
+
 // Επιστρέφει το μικρότερο key που εμφανίζεται στο clip που ηχογραφείται αυτή την στιγμή
 int min_clip_key(State state, int index);
 
