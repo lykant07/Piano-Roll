@@ -98,9 +98,6 @@ void interface_draw_frame(State state) {
 	List fallingNotes = state_displayed_notes(state, 4);
 	for (ListNode node = list_first(fallingNotes); node != LIST_EOF; node = list_next(fallingNotes, node)){
 		MidiEvent note = list_node_value(fallingNotes, node);
-		if (note->velocity == 0) continue;
-		MidiEvent noteOff = NULL;
-		
 		int fallingSpace = SCREEN_HEIGHT - WhiteNoteHeight - 50;
 		float percentageFallen = (state_info(state)->time - note->time) / 4.0 + 1;
 		int displayedKey = keyOffset + note->key - min_clip_key(state, recordingIndex);
@@ -121,20 +118,32 @@ void interface_draw_frame(State state) {
 		}
 		int noteX = keyPosX[displayedKey];
 		int noteWidth = keyType[displayedKey] == 0 ? WhiteNoteWidth : BlackNoteWidth;
-
-		for (ListNode searchNode = list_next(fallingNotes, node); searchNode != LIST_EOF; searchNode = list_next(fallingNotes, searchNode)){
-			MidiEvent searchEvent = list_node_value(fallingNotes, searchNode);
-			if (searchEvent->channel == note->channel && searchEvent->key == note->key && searchEvent->velocity == 0){
-				noteOff = searchEvent;
-				break;
+		
+		if (note->velocity == 0){
+			MidiEvent noteOn = NULL;
+			for (ListNode searchNode = list_first(fallingNotes); searchNode != node; searchNode = list_next(fallingNotes, searchNode)){
+				MidiEvent searchNote = list_node_value(fallingNotes, searchNode);
+				if (searchNote->key == note->key && searchNote->channel == note->channel) noteOn = searchNote; //Δεν κάνουμε break απο την λουπα επειδή μπορεί να υπάρχει πιο μετα νότα με το ιδιο key και channel
 			}
-		}
-		if (noteOff){
-			float noteDuration = noteOff->time - note->time;
-			percentageFallen = (state_info(state)->time - noteOff->time) / 4.0 + 1;
-			DrawRectangle(noteX, 50 + percentageFallen * fallingSpace, noteWidth, (noteDuration/4) * fallingSpace, channel_color[note->channel]);
+			if (!noteOn){
+				DrawRectangle(noteX, 50 + percentageFallen * fallingSpace, noteWidth, (1-percentageFallen) * fallingSpace, channel_color[note->channel]); //Ζωγραφίζουμε την νότα από το noteOff μέχρι τα πλήκτρα
+			}
 		} else{
-			DrawRectangle(noteX, 50, noteWidth, percentageFallen * fallingSpace, channel_color[note->channel]);
+			MidiEvent noteOff = NULL;
+			for (ListNode searchNode = list_next(fallingNotes, node); searchNode != LIST_EOF; searchNode = list_next(fallingNotes, searchNode)){
+				MidiEvent searchEvent = list_node_value(fallingNotes, searchNode);
+				if (searchEvent->channel == note->channel && searchEvent->key == note->key && searchEvent->velocity == 0){
+					noteOff = searchEvent;
+					break;
+				}
+			}
+			if (noteOff){
+				float noteDuration = noteOff->time - note->time;
+				percentageFallen = (state_info(state)->time - noteOff->time) / 4.0 + 1;
+				DrawRectangle(noteX, 50 + percentageFallen * fallingSpace, noteWidth, (noteDuration/4) * fallingSpace, channel_color[note->channel]);
+			} else{
+				DrawRectangle(noteX, 50, noteWidth, percentageFallen * fallingSpace, channel_color[note->channel]);
+			}
 		}
 	}
 

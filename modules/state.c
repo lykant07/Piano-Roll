@@ -465,9 +465,9 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 		} else{
 			if (state->info.accuracy < get_min_accuracy(state)){
 				state->info.game_over = true;
-				printf("GAME OVER\n");
+				//printf("GAME OVER\n");
 			} else{
-				printf("NEXT LEVEL\n");
+				//printf("NEXT LEVEL\n");
 				state_restart(state, state->info.level + 1);
 			}
 		}

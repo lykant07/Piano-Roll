@@ -326,8 +326,6 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 		return; //Δεν αλλάζει κάτι στο game state
 	}
 
-	if (state->info.paused && ks->n) printf("FRAME STEP\n");
-
 	//Ενημέρωση του state->next_node
 	state->info.time += elapsed_time;
 	for (ListNode node = state->next_node; node != LIST_EOF; node = list_next(state->full_song_track, node)){
@@ -346,7 +344,7 @@ void state_update(State state, KeyState ks, double elapsed_time) {
 		if (event->type != MIDI_LYRIC && event->type != MIDI_MARKER){
 			//printf("Updated state->newest_recorded\n");
 			state->newest_recorded = node;
-			if (event->type == MIDI_NOTE) printf("[MIDI NOTE] t=%.3f ch=%d key=%d velocity=%d\n", event->time, event->channel, event->key, event->velocity);
+			//if (event->type == MIDI_NOTE) printf("[MIDI NOTE] t=%.3f ch=%d key=%d velocity=%d\n", event->time, event->channel, event->key, event->velocity);
 		}
 	}
 	
