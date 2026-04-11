@@ -68,6 +68,8 @@
 ### Τέλος τραγουδιού
 ---
 Οταν το τραγούδι τελειώσει, ελέγχουμε εάν έχει ικανοποιηθεί το ελάχιστο accuracy του τρέχων level (υπάρχουν 100 levels). Το ελάχιστο accuracy του κάθε level δίνεται από την συνάρτηση:
-$$f(x) = \sqrt{\frac{1-(x-100)^2}{10000}}, \hspace{2mm}1\le x \le 100$$
+$$f(x) = \sqrt{1-\frac{(x-100)^2}{10000}}, \hspace{2mm}1\le x \le 100$$
 
-<img src="./programs/game/assets/Graph.png" alt="Graph" width="70%">
+<img src="./programs/game/assets/Graph.png" alt="Accuracy Graph" width="70%">
+<br><br>
+Εάν ικανοποιείται, τότε συνεχίζουμε στο επόμενο level. Αλλιώς, το παιχνίδι λήγει.
